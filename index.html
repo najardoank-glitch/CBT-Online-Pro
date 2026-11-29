@@ -3015,10 +3015,10 @@
         QuestionImageURL: '',
         Discussion: '',
         Options: [
-          { OptionLabel: ' ', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'TRUE' },
-          { OptionLabel: ' ', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'FALSE' },
-          { OptionLabel: ' ', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'FALSE' },
-          { OptionLabel: ' ', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'FALSE' }
+          { OptionLabel: 'A', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'TRUE' },
+          { OptionLabel: 'B', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'FALSE' },
+          { OptionLabel: 'C', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'FALSE' },
+          { OptionLabel: 'D', OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: 'FALSE' }
         ]
       };
 
@@ -3141,7 +3141,7 @@
       }
       if (qType === 'PG' || qType === 'PGK') {
         if (window._editorCurrentOptions.length < 4) {
-          window._editorCurrentOptions = ['A', 'B', 'C', 'D'].map((lbl, i) => ({
+          window._editorCurrentOptions = [' ', ' ', ' ', ' '].map((lbl, i) => ({
             OptionLabel: lbl, OptionText: '', OptionImageURL: '', PairText: '', IsCorrect: i === 0 ? 'TRUE' : 'FALSE'
           }));
         }
