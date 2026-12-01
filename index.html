@@ -1782,6 +1782,18 @@
     </div>
   </div>
 
+  <!-- OVERLAY PERINGATAN KELUAR FULLSCREEN SAAT UJIAN -->
+  <div id="fullscreenLockOverlay" class="hidden" style="position:fixed; inset:0; background:rgba(15,23,42,0.96); z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; text-align:center; padding:24px;">
+    <i class="fa-solid fa-expand" style="font-size:54px; color:#facc15; margin-bottom:16px;"></i>
+    <h2 style="font-size:22px; font-weight:800; margin-bottom:8px;">Mode Layar Penuh (Fullscreen) Diperlukan!</h2>
+    <p style="max-width:480px; font-size:14px; color:#cbd5e1; margin-bottom:22px; line-height:1.6;">
+      Anda terdeteksi keluar dari mode layar penuh saat ujian sedang berlangsung. Aktivitas ini dicatat sebagai pelanggaran oleh sistem pengawas.
+    </p>
+    <button type="button" class="btn btn-warning" style="padding:12px 24px; font-size:15px; font-weight:700;" onclick="resumeExamFullscreen()">
+      <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Kembali ke Layar Penuh & Lanjutkan Ujian
+    </button>
+  </div>
+
   <!-- =====================================================================
        6. JAVASCRIPT ENGINE UTAMA (TERINTEGRASI DENGAN CODE.GS)
        ===================================================================== -->
@@ -2245,6 +2257,55 @@
       if (tzEl) tzEl.value = s.TIMEZONE || 'WIB';
     }
 
+    /* ================= FULLSCREEN & PENGUNCIAN SAAT UJIAN ================= */
+    async function FullScreen() {
+      const elem = document.documentElement;
+      try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
+          if (elem.requestFullscreen) {
+            await elem.requestFullscreen();
+          } else if (elem.webkitRequestFullscreen) {
+            await elem.webkitRequestFullscreen();
+          } else if (elem.msRequestFullscreen) {
+            await elem.msRequestFullscreen();
+          }
+        }
+      } catch (err) {
+        console.warn('Fullscreen tidak dapat diaktifkan:', err);
+      }
+    }
+
+    function isCurrentlyFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+    }
+
+    async function resumeExamFullscreen() {
+      await FullScreen();
+      if (isCurrentlyFullscreen()) {
+        document.getElementById('fullscreenLockOverlay').classList.add('hidden');
+      }
+    }
+
+    function handleFullscreenChange() {
+      const lockOverlay = document.getElementById('fullscreenLockOverlay');
+      if (!lockOverlay) return;
+
+      if (_cheatListenerActive && !STATE.examRunner.isPreview) {
+        if (!isCurrentlyFullscreen()) {
+          lockOverlay.classList.remove('hidden');
+          handleExamCheatEvent('KELUAR_MODE_FULLSCREEN');
+        } else {
+          lockOverlay.classList.add('hidden');
+        }
+      } else {
+        lockOverlay.classList.add('hidden');
+      }
+    }
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('msfullscreenchange', handleFullscreenChange);
+
     /* ================= LOGIN & LOGOUT ================= */
     async function handleLoginSubmit(e) {
       e.preventDefault();
@@ -2261,11 +2322,19 @@
       localStorage.setItem('CBT_PRO_SESSION_TOKEN', STATE.token);
       applySchoolBranding();
       showToast('Selamat datang, ' + STATE.session.FullName + '!', 'success');
+      if (STATE.session.Role !== 'GURU') {
+        await FullScreen();
+      }
       routeByRole();
     }
 
     async function handleLogout() {
       _cheatListenerActive = false;
+      const lockOverlay = document.getElementById('fullscreenLockOverlay');
+      if (lockOverlay) lockOverlay.classList.add('hidden');
+      if (isCurrentlyFullscreen() && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
       if (STATE.examRunner.timerInterval) {
         clearInterval(STATE.examRunner.timerInterval);
       }
@@ -4344,8 +4413,9 @@
         `).join('');
       }
     }
-    function promptStartExam(examId, hasToken, isResume) {
+    async function promptStartExam(examId, hasToken, isResume) {
       if (isResume) {
+        await FullScreen();
         launchExamSession(examId, '');
         return;
       }
@@ -4374,7 +4444,7 @@
       openUniversalModal('Konfirmasi Mulai Ujian', body, footer);
     }
 
-    function confirmLaunchExam(examId, hasToken) {
+    async function confirmLaunchExam(examId, hasToken) {
       let tokenVal = '';
       if (hasToken) {
         tokenVal = document.getElementById('mdlStudentExamToken').value.trim();
@@ -4384,6 +4454,7 @@
         }
       }
       closeUniversalModal();
+      await FullScreen();
       launchExamSession(examId, tokenVal);
     }
 
@@ -4805,6 +4876,11 @@
 
         if (res && res.success) {
           _cheatListenerActive = false;
+          const lockOverlay = document.getElementById('fullscreenLockOverlay');
+          if (lockOverlay) lockOverlay.classList.add('hidden');
+          if (isCurrentlyFullscreen() && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
           if (STATE.examRunner.timerInterval) {
             clearInterval(STATE.examRunner.timerInterval);
           }
