@@ -4344,14 +4344,6 @@
         `).join('');
       }
     }
-    function mintaFullScreen() {
-      const elem = document.documentElement;
-      if (elem.requestFullscreen) {
-        elem.requestFullscreen().then(promptStartExam).catch(() => promptStartExam());
-      } else {
-        promptStartExam();
-      }
-    }
     function promptStartExam(examId, hasToken, isResume) {
       if (isResume) {
         launchExamSession(examId, '');
