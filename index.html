@@ -13,7 +13,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- Supabase JS Client v2 & JSZip untuk Impor/Template Word (.docx) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- MathJax 3 untuk Render Math Equation (LaTeX) dari Word & Editor -->
   <script>
     window.MathJax = {
@@ -23,6 +23,7 @@
       },
       svg: { fontCache: 'global' }
     };
+    
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
@@ -4343,7 +4344,14 @@
         `).join('');
       }
     }
-
+    function mintaFullScreen() {
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) {
+        elem.requestFullscreen().then(promptStartExam).catch(() => promptStartExam());
+      } else {
+        promptStartExam();
+      }
+    }
     function promptStartExam(examId, hasToken, isResume) {
       if (isResume) {
         launchExamSession(examId, '');
