@@ -1760,7 +1760,7 @@
           <div><span style="display:inline-block; width:12px; height:12px; background:#fff; border:2px solid #cbd5e1; border-radius:3px; margin-right:6px;"></span> Putih: Belum Dijawab</div>
         </div>
 
-        <button class="btn btn-success btn-block" style="padding:12px; font-weight:800; margin-top:10px;" onclick="confirmFinishExam()">
+        <button id="btnRunnerFinishExam" class="btn btn-success btn-block" style="padding:12px; font-weight:800; margin-top:10px;" onclick="confirmFinishExam()">
           <i class="fa-solid fa-paper-plane"></i> Selesai & Kumpulkan Ujian
         </button>
       </aside>
@@ -2287,7 +2287,18 @@
         document.getElementById('studentDashboardView').classList.add('hidden');
         document.getElementById('examRunnerView').classList.add('hidden');
         document.getElementById('teacherAppView').classList.remove('hidden');
-        document.getElementById('topbarTeacherName').innerHTML = `<i class="fa-solid fa-user-tie"></i> ${escapeHtml(STATE.session.FullName)}`;
+        const isAdmin = STATE.session.IsAdmin !== false;
+        const roleLabel = isAdmin ? 'Administrator' : 'Guru Mapel';
+        document.getElementById('topbarTeacherName').innerHTML = `<i class="fa-solid fa-user-tie"></i> ${escapeHtml(STATE.session.FullName)} (${roleLabel})`;
+        const adminOnlyTabs = ['tabSettings', 'tabTeachers', 'tabSubjects', 'tabClasses', 'tabStudents', 'tabPrintAdmin'];
+        document.querySelectorAll('.sidebar-nav .nav-btn').forEach(btn => {
+          const t = btn.getAttribute('data-tab');
+          btn.classList.toggle('hidden', !isAdmin && adminOnlyTabs.includes(t));
+        });
+        document.querySelectorAll('.sidebar-nav .nav-section-label').forEach(lbl => {
+          if (lbl.textContent.trim() === 'Data Master') lbl.classList.toggle('hidden', !isAdmin);
+        });
+        switchTeacherTab('tabDashboard');
         refreshTeacherData();
       } else {
         document.getElementById('teacherAppView').classList.add('hidden');
@@ -2343,7 +2354,7 @@
       document.getElementById('statActiveExams').textContent = res.stats.activeExams;
 
       populateDropdownFilters();
-      renderDashboardExamsTable();
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh();
       renderTeachersTable();
       renderSubjectsTable();
       renderClassesTable();
@@ -2853,6 +2864,7 @@
           <td><span class="badge badge-green">${b.QuestionCount || 0} Soal</span></td>
           <td>
             <button class="btn btn-primary btn-sm" onclick="openQuestionsOfBank('${b.BankID}')" title="Kelola Soal"><i class="fa-solid fa-list-check"></i> Soal</button>
+            <button class="btn btn-success btn-sm" onclick="launchTeacherExamPreview('BANK', '${b.BankID}')" title="Preview Tampilan Ujian Siswa"><i class="fa-solid fa-eye"></i> Preview</button>
             <button class="btn btn-outline btn-sm" onclick="openBankModal('${b.BankID}')"><i class="fa-solid fa-pen"></i></button>
             <button class="btn btn-danger btn-sm" onclick="confirmDeleteBank('${b.BankID}', '${escapeHtml(b.BankTitle)}')"><i class="fa-solid fa-trash"></i></button>
           </td>
@@ -3633,7 +3645,7 @@
     }
 
     /* ================= CRUD 7: MANAJEMEN UJIAN ================= */
-    function renderDashboardExamsTable() {
+    function rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh() {
       const tbody = document.getElementById('dashboardExamsTableBody');
       const list = STATE.master.exams.slice().reverse().slice(0, 8);
       if (list.length === 0) {
@@ -3692,9 +3704,12 @@
             <td style="font-size:12px;">
               <div>KKM: <strong>${ex.KKM || 75}</strong></div>
               <div>Nilai: ${String(ex.ShowScore).toUpperCase() === 'TRUE' ? 'Tampil' : 'Sembunyi'}</div>
+              <div>Anti-Curang: <strong>${(parseInt(ex.MaxCheatViolations, 10) || 0) > 0 ? 'Stop ' + ex.MaxCheatViolations + 'x' : 'Peringatan'}</strong></div>
+              ${(parseInt(ex.MinSubmitMinutes, 10) || 0) > 0 ? '<div>Min. Selesai: <strong>' + ex.MinSubmitMinutes + ' Menit</strong></div>' : ''}
             </td>
             <td>${renderExamStatusBadge(ex.Status)}</td>
             <td>
+              <button class="btn btn-success btn-sm" onclick="launchTeacherExamPreview('EXAM', '${ex.ExamID}')" title="Preview Tampilan Siswa"><i class="fa-solid fa-eye"></i></button>
               <button class="btn btn-outline btn-sm" onclick="openExamModal('${ex.ExamID}')" title="Edit Ujian"><i class="fa-solid fa-pen"></i></button>
               <button class="btn btn-primary btn-sm" onclick="shortcutToExamAnalysis('${ex.ExamID}')" title="Analisis Butir Soal"><i class="fa-solid fa-chart-Simple"></i> Analisis</button>
               <button class="btn btn-danger btn-sm" onclick="confirmDeleteExam('${ex.ExamID}', '${escapeHtml(ex.ExamTitle)}')"><i class="fa-solid fa-trash"></i></button>
@@ -3732,6 +3747,8 @@
         RandomizeQuestions: 'TRUE',
         RandomizeOptions: 'TRUE',
         MaxAttempts: 1,
+        MaxCheatViolations: 0,
+        MinSubmitMinutes: 0,
         Token: Math.random().toString(36).substring(2, 8).toUpperCase(),
         ShowScore: 'TRUE',
         ShowDiscussion: 'FALSE',
@@ -3824,6 +3841,14 @@
             <label>Standar KKM Ketuntasan</label>
             <input type="number" id="mdlExKKM" class="form-control" value="${ex.KKM || 75}" min="0" max="100">
           </div>
+          <div class="form-group">
+            <label>Batas Maks. Kecurangan (0 = Hanya Peringatan)</label>
+            <input type="number" id="mdlExMaxCheat" class="form-control" value="${ex.MaxCheatViolations || 0}" min="0" max="50" title="Jika > 0, ujian otomatis dihentikan & dikumpulkan saat siswa mencapai batas pelanggaran pindah tab">
+          </div>
+          <div class="form-group">
+            <label>Waktu Minimal Selesai (Menit, 0 = Bebas)</label>
+            <input type="number" id="mdlExMinSubmit" class="form-control" value="${ex.MinSubmitMinutes || 0}" min="0" max="300" title="Jika > 0, tombol Selesai Ujian baru aktif setelah siswa mengerjakan selama menit ini">
+          </div>
         </div>
 
         <div id="mdlManualQuestionsBox" class="card hidden" style="background:#f8fafc; padding:14px;">
@@ -3913,6 +3938,8 @@
         SelectedQuestionIDs: selectedManualQs,
         Token: document.getElementById('mdlExToken').value.trim(),
         MaxAttempts: parseInt(document.getElementById('mdlExAttempts').value, 10) || 1,
+        MaxCheatViolations: parseInt(document.getElementById('mdlExMaxCheat').value, 10) || 0,
+        MinSubmitMinutes: parseInt(document.getElementById('mdlExMinSubmit').value, 10) || 0,
         KKM: parseFloat(document.getElementById('mdlExKKM').value) || 75,
         RandomizeQuestions: document.getElementById('mdlExRandQ').checked,
         RandomizeOptions: document.getElementById('mdlExRandOpt').checked,
@@ -3963,11 +3990,11 @@
       STATE.currentReportData = res;
       STATE.currentAnalysisData = res;
 
-      renderExamResultsReportView(res);
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh(res);
       renderItemAnalysisView(res);
     }
 
-    function renderExamResultsReportView(data) {
+    function rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh(data) {
       document.getElementById('reportContentContainer').classList.remove('hidden');
       const st = data.summaryStats;
       const ex = data.exam;
@@ -4372,8 +4399,14 @@
         return;
       }
 
+      STATE.examRunner.isPreview = false;
       STATE.examRunner.participantId = res.participantId;
       STATE.examRunner.exam = res.exam;
+      const finBtn = document.getElementById('btnRunnerFinishExam');
+      if (finBtn) {
+        finBtn.className = 'btn btn-success btn-block';
+        finBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Selesai & Kumpulkan Ujian';
+      }
       STATE.examRunner.questions = res.questions || [];
       STATE.examRunner.answers = res.savedAnswers || {};
       STATE.examRunner.currentIndex = 0;
@@ -4391,7 +4424,7 @@
       if (cheatBadge) cheatBadge.classList.add('hidden');
 
       startExamCountdownTimer();
-      renderCurrentExamQuestion();
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh();
       renderExamNavGrid();
     }
 
@@ -4416,6 +4449,25 @@
       const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
       const s = String(sec % 60).padStart(2, '0');
       document.getElementById('runnerCountdownText').textContent = `${h}:${m}:${s}`;
+
+      if (!STATE.examRunner.isPreview && STATE.examRunner.exam) {
+        const finBtn = document.getElementById('btnRunnerFinishExam');
+        if (finBtn) {
+          const minMin = parseInt(STATE.examRunner.exam.MinSubmitMinutes || 0, 10);
+          const totalSec = (parseInt(STATE.examRunner.exam.DurationMinutes || 60, 10)) * 60;
+          const elapsedSec = totalSec - sec;
+          const waitSec = (minMin * 60) - elapsedSec;
+          if (minMin > 0 && waitSec > 0) {
+            const wm = String(Math.floor(waitSec / 60)).padStart(2, '0');
+            const ws = String(waitSec % 60).padStart(2, '0');
+            finBtn.disabled = true;
+            finBtn.innerHTML = `<i class="fa-solid fa-lock"></i> Selesai (Aktif dlm ${wm}:${ws})`;
+          } else {
+            finBtn.disabled = false;
+            finBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Selesai & Kumpulkan Ujian';
+          }
+        }
+      }
     }
 
     function isAnswerFilled(val) {
@@ -4445,7 +4497,7 @@
     function jumpToExamQuestion(idx) {
       if (idx < 0 || idx >= STATE.examRunner.questions.length) return;
       STATE.examRunner.currentIndex = idx;
-      renderCurrentExamQuestion();
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh();
       renderExamNavGrid();
     }
 
@@ -4453,7 +4505,7 @@
       jumpToExamQuestion(STATE.examRunner.currentIndex + delta);
     }
 
-    function renderCurrentExamQuestion() {
+    function rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh() {
       const idx = STATE.examRunner.currentIndex;
       const qs = STATE.examRunner.questions;
       const q = qs[idx];
@@ -4484,7 +4536,8 @@
 
       if (q.QuestionType === 'PG') {
         const curVal = saved.answer ? String(saved.answer) : '';
-        area.innerHTML = (q.Options || []).map(opt => {
+        area.innerHTML = (q.Options || []).map((opt, optIdx) => {
+          const displayLabel = String.fromCharCode(65 + optIdx);
           const selected = curVal === String(opt.OptionLabel);
           const imgHtml = opt.OptionImageURL
             ? `<img src="${escapeHtml(opt.OptionImageURL)}" class="q-image-preview" style="max-height:180px;">`
@@ -4493,7 +4546,7 @@
             <div class="option-choice-card ${selected ? 'selected' : ''}" onclick="handleSelectPGAnswer('${q.QuestionID}', '${escapeHtml(opt.OptionLabel)}')">
               <input type="radio" name="runnerPgOpt" ${selected ? 'checked' : ''} style="margin-top:4px; transform:scale(1.2);">
               <div style="flex:1;">
-                <div><strong>${escapeHtml(opt.OptionLabel)}.</strong> ${formatRichText(opt.OptionText)}</div>
+                <div><strong>${displayLabel}.</strong> ${formatRichText(opt.OptionText)}</div>
                 ${imgHtml}
               </div>
             </div>
@@ -4502,7 +4555,8 @@
 
       } else if (q.QuestionType === 'PGK') {
         const curArr = Array.isArray(saved.answer) ? saved.answer : [];
-        area.innerHTML = (q.Options || []).map(opt => {
+        area.innerHTML = (q.Options || []).map((opt, optIdx) => {
+          const displayLabel = String.fromCharCode(65 + optIdx);
           const selected = curArr.includes(String(opt.OptionLabel));
           const imgHtml = opt.OptionImageURL
             ? `<img src="${escapeHtml(opt.OptionImageURL)}" class="q-image-preview" style="max-height:180px;">`
@@ -4511,7 +4565,7 @@
             <div class="option-choice-card ${selected ? 'selected' : ''}" onclick="handleTogglePGKAnswer('${q.QuestionID}', '${escapeHtml(opt.OptionLabel)}')">
               <input type="checkbox" ${selected ? 'checked' : ''} style="margin-top:4px; transform:scale(1.2);">
               <div style="flex:1;">
-                <div><strong>${escapeHtml(opt.OptionLabel)}.</strong> ${formatRichText(opt.OptionText)}</div>
+                <div><strong>${displayLabel}.</strong> ${formatRichText(opt.OptionText)}</div>
                 ${imgHtml}
               </div>
             </div>
@@ -4612,7 +4666,7 @@
       const cur = STATE.examRunner.answers[questionId] || { answer: null, isDoubt: false };
       cur.answer = optionLabel;
       STATE.examRunner.answers[questionId] = cur;
-      renderCurrentExamQuestion();
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh();
       renderExamNavGrid();
       triggerAutoSaveAnswer(questionId);
     }
@@ -4627,7 +4681,7 @@
       }
       cur.answer = arr;
       STATE.examRunner.answers[questionId] = cur;
-      renderCurrentExamQuestion();
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh();
       renderExamNavGrid();
       triggerAutoSaveAnswer(questionId);
     }
@@ -4664,6 +4718,10 @@
 
     async function triggerAutoSaveAnswer(questionId) {
       const indicator = document.getElementById('autoSaveIndicator');
+      if (STATE.examRunner.isPreview) {
+        indicator.innerHTML = '<i class="fa-solid fa-eye"></i> Mode Preview Guru (Simulasi Lokal)';
+        return;
+      }
       indicator.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan jawaban...';
       const entry = STATE.examRunner.answers[questionId] || { answer: null, isDoubt: false };
 
@@ -4689,6 +4747,19 @@
     }
 
     function confirmFinishExam() {
+      if (STATE.examRunner.isPreview) {
+        exitTeacherExamPreview();
+        return;
+      }
+      if (STATE.examRunner.exam) {
+        const minMin = parseInt(STATE.examRunner.exam.MinSubmitMinutes || 0, 10);
+        const totalSec = (parseInt(STATE.examRunner.exam.DurationMinutes || 60, 10)) * 60;
+        const elapsedSec = totalSec - Math.max(0, STATE.examRunner.remainingSeconds);
+        if (minMin > 0 && elapsedSec < minMin * 60) {
+          showToast(`Tombol selesai baru aktif setelah minimal ${minMin} menit pengerjaan.`, 'warning');
+          return;
+        }
+      }
       const qs = STATE.examRunner.questions;
       let answeredCount = 0;
       let doubtCount = 0;
@@ -4747,12 +4818,13 @@
           }
           loadStudentDashboard();
         } else {
-          showToast((res && res.message) ? res.message : 'Gagal mengumpulkan ujian. Silakan coba klik kumpulkan lagi.', 'error');
+          showToast((res && res.message) ? res.message : 'Gagal mengumpulkan ujian. Silakan coba lagi.', 'error');
         }
       } catch (e) {
         showToast('Koneksi terputus saat mengumpulkan ujian. Jawaban Anda tetap aman, silakan coba lagi.', 'error');
       }
     }
+
     /* =====================================================================
        MODUL TAMBAHAN: MATHJAX, KECURANGAN PINDAH TAB, MONITORING, CETAK, & PREVIEW REALTIME
        ===================================================================== */
@@ -4776,13 +4848,13 @@
       _lastCheatTimestamp = now;
 
       _cheatCount++;
+      const maxCheat = parseInt((STATE.examRunner.exam && STATE.examRunner.exam.MaxCheatViolations) || 0, 10);
       const badge = document.getElementById('cheatWarningBadge');
       const countEl = document.getElementById('cheatBadgeCount');
       if (badge && countEl) {
-        countEl.textContent = _cheatCount;
+        countEl.textContent = maxCheat > 0 ? `${_cheatCount}/${maxCheat}` : _cheatCount;
         badge.classList.remove('hidden');
       }
-      showToast(`PERINGATAN KECURANGAN (#${_cheatCount}): Anda terdeteksi ${reason.replace(/_/g, ' ')}! Aktivitas ini dicatat ke Admin.`, 'error');
 
       callBackend('recordCheatViolation', [STATE.token, {
         examId: STATE.examRunner.exam.ExamID,
@@ -4790,6 +4862,15 @@
         violationType: reason,
         count: _cheatCount
       }], null).catch(() => {});
+
+      if (maxCheat > 0 && _cheatCount >= maxCheat) {
+        _cheatListenerActive = false;
+        showToast(`BATAS KECURANGAN TERCAPAI (${_cheatCount}/${maxCheat})! Ujian Anda dihentikan dan dikumpulkan otomatis oleh sistem.`, 'error');
+        setTimeout(() => { executeSubmitStudentExam(true); }, 800);
+        return;
+      }
+
+      showToast(`PERINGATAN KECURANGAN (#${_cheatCount}${maxCheat > 0 ? '/' + maxCheat : ''}): Anda terdeteksi ${reason.replace(/_/g, ' ')}! Aktivitas ini dicatat ke Admin.`, 'error');
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -5126,6 +5207,121 @@
       XLSX.utils.book_append_sheet(wb, ws, 'Jawaban_Essay');
       XLSX.writeFile(wb, 'Jawaban_Essay_' + data.exam.ExamTitle.replace(/\s+/g, '_') + '.xlsx');
     }
+
+    /* --- MODE PREVIEW UJIAN GURU (TAMPILAN PERSIS AKUN SISWA) --- */
+    async function launchTeacherExamPreview(mode, targetId) {
+      let bankId = '';
+      let title = 'Preview Soal';
+      let subjectName = '-';
+      let randomizeQ = false;
+      let randomizeOpt = false;
+      let selectedIds = null;
+
+      if (mode === 'BANK') {
+        const b = STATE.master.banks.find(x => String(x.BankID) === String(targetId));
+        if (!b) { showToast('Bank soal tidak ditemukan.', 'error'); return; }
+        bankId = b.BankID;
+        title = b.BankTitle;
+        subjectName = b.SubjectName || '-';
+      } else {
+        const ex = STATE.master.exams.find(x => String(x.ExamID) === String(targetId));
+        if (!ex) { showToast('Jadwal ujian tidak ditemukan.', 'error'); return; }
+        bankId = ex.BankID;
+        title = ex.ExamTitle;
+        subjectName = ex.SubjectName || '-';
+        randomizeQ = String(ex.RandomizeQuestions).toUpperCase() === 'TRUE';
+        randomizeOpt = String(ex.RandomizeOptions).toUpperCase() === 'TRUE';
+        if (ex.SelectionMethod === 'MANUAL') {
+          const selRes = await callBackend('getExamSelectedQuestionIds', [STATE.token, ex.ExamID], 'Memuat daftar soal ujian...');
+          if (selRes && selRes.success && Array.isArray(selRes.questionIds) && selRes.questionIds.length > 0) {
+            selectedIds = selRes.questionIds;
+          }
+        }
+      }
+
+      const res = await callBackend('getQuestionsByFilter', [STATE.token, { BankID: bankId }], 'Menyiapkan mode preview siswa...');
+      if (!res || !res.success || !res.questions || res.questions.length === 0) {
+        showToast('Belum ada butir soal untuk ditampilkan pada preview.', 'warning');
+        return;
+      }
+
+      let qList = res.questions.slice();
+      if (selectedIds) {
+        qList = qList.filter(q => selectedIds.includes(q.QuestionID));
+      }
+      if (qList.length === 0) {
+        showToast('Tidak ada soal terpilih pada jadwal ujian ini.', 'warning');
+        return;
+      }
+
+      const shuffleArr = (arr) => {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+
+      if (randomizeQ) qList = shuffleArr(qList);
+
+      const formattedQs = qList.map((raw, idx) => {
+        let opts = Array.isArray(raw.Options) ? raw.Options.slice() : [];
+        let matchingChoices = [];
+        if ((raw.QuestionType === 'PG' || raw.QuestionType === 'PGK') && randomizeOpt) {
+          opts = shuffleArr(opts);
+        } else if (raw.QuestionType === 'MENJODOHKAN') {
+          matchingChoices = shuffleArr(opts.map(o => o.PairText || ''));
+        }
+        return {
+          Number: idx + 1,
+          QuestionID: raw.QuestionID,
+          QuestionType: raw.QuestionType,
+          QuestionText: raw.QuestionText || '',
+          QuestionImageURL: raw.QuestionImageURL || '',
+          Options: opts,
+          MatchingChoices: matchingChoices
+        };
+      });
+
+      STATE.examRunner.isPreview = true;
+      STATE.examRunner.participantId = 'PREVIEW';
+      STATE.examRunner.exam = { ExamID: targetId, ExamTitle: title, SubjectName: subjectName, MaxCheatViolations: 0 };
+      STATE.examRunner.questions = formattedQs;
+      STATE.examRunner.answers = {};
+      STATE.examRunner.currentIndex = 0;
+
+      if (STATE.examRunner.timerInterval) clearInterval(STATE.examRunner.timerInterval);
+      _cheatListenerActive = false;
+
+      document.getElementById('teacherAppView').classList.add('hidden');
+      document.getElementById('examRunnerView').classList.remove('hidden');
+
+      document.getElementById('runnerExamTitle').textContent = `[PREVIEW SISWA] ${title} (${subjectName})`;
+      document.getElementById('runnerStudentIdentity').textContent = `Mode Pratinjau Guru: ${STATE.session.FullName} — Jawaban simulasi tidak disimpan`;
+      document.getElementById('runnerCountdownText').textContent = 'PREVIEW';
+      document.getElementById('autoSaveIndicator').innerHTML = '<i class="fa-solid fa-eye"></i> Mode Preview Guru (Simulasi Lokal)';
+      const cheatBadge = document.getElementById('cheatWarningBadge');
+      if (cheatBadge) cheatBadge.classList.add('hidden');
+
+      const finBtn = document.getElementById('btnRunnerFinishExam');
+      if (finBtn) {
+        finBtn.disabled = false;
+        finBtn.className = 'btn btn-danger btn-block';
+        finBtn.innerHTML = '<i class="fa-solid fa-arrow-left"></i> Tutup Preview & Kembali ke Dashboard';
+      }
+
+      rfcCCMt9jxJsDqTBXGeaCrr616tdvW3emh();
+      renderExamNavGrid();
+      showToast('Mode Preview Siswa aktif. Anda dapat mencoba memilih jawaban dan navigasi soal.', 'info');
+    }
+
+    function exitTeacherExamPreview() {
+      STATE.examRunner.isPreview = false;
+      document.getElementById('examRunnerView').classList.add('hidden');
+      document.getElementById('teacherAppView').classList.remove('hidden');
+    }
+
   </script>
 </body>
 </html>
